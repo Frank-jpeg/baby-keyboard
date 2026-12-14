@@ -7,23 +7,20 @@
 
 ## 构建与测试
 
-本机 SDK（不要在项目里再装一份）：`../tools/dotnet10/dotnet.exe`（.NET SDK 10.0.400）
+本机 SDK：`../tools/dotnet10/dotnet.exe`（.NET SDK 10.0.400）。系统只安装 .NET 6/8 Runtime；测试运行器和发布 EXE 均使用自包含部署。
 
-```bash
-cd <项目根>
-DOTNET="../tools/dotnet10/dotnet.exe"
-"$DOTNET" build BabyKeyboard.slnx -v q --nologo          # ~7 秒
-"$DOTNET" build tests/BabyKeyboard.Tests/BabyKeyboard.Tests.csproj -c Release
-tests/BabyKeyboard.Tests/bin/Release/net10.0-windows/BabyKeyboard.Tests.exe   # 核心测试
+```powershell
+$dotnet = "..\tools\dotnet10\dotnet.exe"
+$version = "1.3.1" # 从 src/BabyKeyboard.App/BabyKeyboard.App.csproj 读取当前版本
+$testDir = "artifacts/test-publish/v$version"
+& $dotnet build BabyKeyboard.slnx -v q --nologo
+& $dotnet publish tests/BabyKeyboard.Tests/BabyKeyboard.Tests.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $testDir
+& "$testDir/BabyKeyboard.Tests.exe"
+.\build.ps1                         # 完整发布
 ```
 
-- ⚠️ **`build.ps1` 在 Agent 沙箱里跑不动**（PowerShell 沙箱不可用；Bash 里调 `powershell.exe` 也被安全策略拒）。
-  出包时**手动按 `build.ps1` 的顺序逐条敲**：build 测试工程 → 跑 Tests.exe →
-  `dotnet publish src/BabyKeyboard.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o <out>` →
-  拷成 `宝宝键盘-v<版本>.exe` → 拷 `docs/使用说明.txt` → `Compress-Archive`。
-- ⛔ **不要跑 `build.ps1 -NativeTests` / `Tests.exe --integration`**：会**接管真实键鼠并全屏**，
-  在 Agent 沙箱里跑有把用户电脑锁死的风险。这一步只能由用户在自己的终端里跑。
-- `--render-preview <png>` 会短暂起一个隐藏的全屏 WPF 窗口，中等风险，需要时单独确认。
+测试需自包含运行（系统只安装 .NET 6/8 Runtime）。`build.ps1 -NativeTests` / `Tests.exe --integration` 会接管真实键鼠和桌面，仅在用户可控环境运行；不要在 Agent 沙箱中运行。
+- `--render-preview <png>` 会短暂起一个隐藏的 WPF 窗口；不安装全局钩子，不接管键鼠。
 
 ## 红线
 
@@ -31,9 +28,8 @@ tests/BabyKeyboard.Tests/bin/Release/net10.0-windows/BabyKeyboard.Tests.exe   # 
   找到根因。构建输出必须是 0 警告 0 错误。
 - **输入钩子线程里不许做任何阻塞操作**：不碰磁盘、不做音频/绘图、不调 UI、不拿锁。
   `src/BabyKeyboard.App/InputInterceptor.cs` 的 LL 钩子回调一旦超过系统 300ms 上限会被静默摘掉，键直接漏出去。
-- **`src/BabyKeyboard.Core` 不依赖界面框架**，只用单调时钟。改 Core 不许引入 WPF/System.Windows 依赖。
-- 改动后 `git status` 必须仍然 clean（`artifacts/`、`**/bin|obj/`、`.packages/` 已被 `.gitignore` 覆盖，
-  不要把它们加进索引）。
+- **`src/BabyKeyboard.Core` 不依赖界面框架。改 Core 不许引入 WPF/System.Windows 依赖。
+- 构建与测试会产生 `artifacts/`、`**/bin|obj/`、`.packages/`，均由 `.gitignore` 忽略，不要加入索引。当前交付版本和验证入口见 README 与 `docs/VERIFICATION.md`。
 
 ## 版本与发布
 
@@ -48,11 +44,11 @@ tests/BabyKeyboard.Tests/bin/Release/net10.0-windows/BabyKeyboard.Tests.exe   # 
 
 | 路径 | 职责 |
 |---|---|
-| `src/BabyKeyboard.Core` | 解锁状态机、键帽名称、离线音色合成（无 UI 依赖） |
-| `src/BabyKeyboard.App` | 全屏窗口、每显示器 DPI 布局、Win32 键鼠钩子、看护进程、PCM 播放与动画 |
+| `src/BabyKeyboard.Core` | 解锁状态机、键帽名称、离线音色、启蒙语音键映射（无 UI 依赖） |
+| `src/BabyKeyboard.App` | 全屏窗口、Win32 键鼠钩子、看护进程、PCM 音效、后台 SAPI 语音与动画 |
 | `tests/BabyKeyboard.Tests` | 核心断言 + Windows 原生集成测试 |
 | `docs/plans/` | 每个版本的实现计划（按 `YYYY-MM-DD-vX.Y.Z-主题.md`） |
-| `docs/VERIFICATION*.md` | 版本验证记录 |
+| `docs/VERIFICATION.md` | 当前验证记录入口，指向 `VERIFICATION-v<版本>.md` 和历史记录 |
 
 ## 协作
 

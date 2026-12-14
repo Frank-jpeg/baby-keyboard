@@ -18,7 +18,9 @@ internal sealed class AppRuntime
     private readonly DispatcherTimer pulseTimer;
     private InputInterceptor? input;
     private TonePlayer? audio;
+    private SpeechPlayer? speech;
     private GuardianClient? guardian;
+    private bool learningMode;
     private Native.Rect originalClip;
     private bool unrestricted, capturedClip, stopped, displayUpdateQueued;
     private volatile bool active;
@@ -76,6 +78,7 @@ internal sealed class AppRuntime
                     () => { exitCode = 1; RequestExit(); }, options.TimeoutSeconds);
             }
             audio = new TonePlayer(options.AudioFailure);
+            speech = new SpeechPlayer();
             foreach (var monitor in options.Preview ? monitors.Take(1) : monitors)
             {
                 var window = MakeWindow(monitor);
@@ -129,6 +132,7 @@ internal sealed class AppRuntime
         };
         window.Scene.SelectSound(selectedSound, animate: false);
         window.Scene.Session = session;
+        window.Scene.LearningMode = learningMode;
         if (options.Preview) window.Closed += (_, _) => RequestExit();
         return window;
     }
@@ -184,6 +188,8 @@ internal sealed class AppRuntime
         else
         {
             snapshot = input?.Snapshot ?? new(UnlockPhase.Playing, 0, 0);
+            learningMode = snapshot.LearningMode;
+            foreach (var window in windows) window.Scene.LearningMode = learningMode;
             if (snapshot.SoundRevision != appliedSoundRevision)
             {
                 appliedSoundRevision = snapshot.SoundRevision;
@@ -204,7 +210,8 @@ internal sealed class AppRuntime
                 }
                 else window.Scene.AddKey(signal.VirtualKey);
             }
-            if (signal.Sound == selectedSound) audio?.Play(signal.VirtualKey);
+            if (!signal.LearningModeToggle && signal.Sound == selectedSound) audio?.Play(signal.VirtualKey);
+            if (signal.Speech is { } prompt) speech?.Enqueue(prompt);
         }
         foreach (var window in windows)
         {
@@ -237,11 +244,19 @@ internal sealed class AppRuntime
             if (!previewUnlock.KeyDown(key, Now())) return;
             UpdateSession();
             if (session.Phase == PlayPhase.Resting) return;
+            if (LearningToggleKey.IsNumpadZero(key))
+            {
+                learningMode = !learningMode;
+                window.Scene.LearningMode = learningMode;
+                window.Scene.AddKey(key.VirtualKey);
+                return;
+            }
             var choice = SoundPresets.FromNumpad(key);
             if (choice is { } sound) { appliedSoundRevision++; SelectSound(sound); }
             int labelKey = choice is { } digit ? 0x61 + (int)digit : key.VirtualKey;
             window.Scene.AddKey(labelKey);
             audio?.Play(labelKey);
+            if (learningMode && LearningPrompts.ForKey(key) is { } prompt) speech?.Enqueue(prompt);
         };
         window.PreviewMouseDown += (_, e) =>
         {
@@ -313,6 +328,7 @@ internal sealed class AppRuntime
         finally
         {
             if (capturedClip) Native.RestoreClip(originalClip, unrestricted);
+            speech?.Dispose();
             audio?.Dispose();
             foreach (var window in windows.ToArray())
             {

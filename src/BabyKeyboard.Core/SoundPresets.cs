@@ -19,7 +19,7 @@ public static class SoundPresets
         new(SoundPreset.Bubble, "弹跳泡泡", "泡泡", "啵！一颗泡泡轻轻弹起来"),
         new(SoundPreset.Arcade, "复古游戏", "游戏", "叮咚，收集一颗小星星"),
         new(SoundPreset.Starlight, "星空魔法", "星空", "星星一闪一闪，洒下小小魔法"),
-        new(SoundPreset.Mix, "八色混合", "混合", "把 1～8 种声音混在一起")
+        new(SoundPreset.Mix, "随机八色", "随机", "每次从 1～8 种声音中随机抽取")
     ]);
 
     public static SoundPresetInfo Get(SoundPreset preset) =>

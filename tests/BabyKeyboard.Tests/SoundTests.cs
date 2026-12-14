@@ -8,7 +8,7 @@ internal static partial class Program
 {
     private static void RunSoundTests()
     {
-        Test("All eight timbres have soft starts, bounded volume and silent tails at every pitch", () =>
+        Test("All nine presets have soft starts, bounded volume and silent tails at every pitch", () =>
         {
             foreach (var info in SoundPresets.All)
             for (int note = 0; note < 8; note++)
@@ -23,10 +23,10 @@ internal static partial class Program
                 Check(MaxStep(samples) < 1200, $"{info.Name}: discontinuous waveform");
             }
         });
-        Test("Eight timbres produce different waveforms for the same musical note", () =>
+        Test("The eight fixed timbres produce different waveforms for the same musical note", () =>
         {
             List<short[]> waves = [];
-            foreach (var info in SoundPresets.All)
+            foreach (var info in SoundPresets.All.Where(info => info.Preset != SoundPreset.Mix))
             {
                 var mixer = new SoftToneMixer(info.Preset);
                 short[] wave = new short[SoftToneMixer.SampleRate]; mixer.Trigger(0); mixer.Fill(wave);
@@ -43,7 +43,32 @@ internal static partial class Program
                 waves.Add(wave);
             }
         });
-        Test("Sustained random playing stays quiet and continuous in all eight instruments", () =>
+        Test("The ninth preset picks different fixed timbres instead of a permanent averaged sound", () =>
+        {
+            var mixer = new SoftToneMixer(SoundPreset.Mix);
+            List<short[]> waves = [];
+            for (int i = 0; i < 8; i++)
+            {
+                Check(mixer.Trigger(0));
+                short[] wave = new short[SoftToneMixer.SampleRate];
+                mixer.Fill(wave);
+                waves.Add(wave);
+            }
+
+            for (int i = 0; i < waves.Count; i++)
+            for (int j = 0; j < i; j++)
+            {
+                double dot = 0, energyA = 0, energyB = 0;
+                for (int sample = 0; sample < waves[i].Length; sample++)
+                {
+                    dot += (double)waves[i][sample] * waves[j][sample];
+                    energyA += (double)waves[i][sample] * waves[i][sample];
+                    energyB += (double)waves[j][sample] * waves[j][sample];
+                }
+                Check(Math.Abs(dot) / Math.Sqrt(energyA * energyB) < .97, "第 9 种音色没有随机变化");
+            }
+        });
+        Test("Sustained random playing stays quiet and continuous in all nine presets", () =>
         {
             foreach (var info in SoundPresets.All)
             {
@@ -107,7 +132,7 @@ internal static partial class Program
 
     private static void ExportSounds(string path)
     {
-        // An offline listening sample, in numpad 1–8 order. No input recording or audio capture.
+        // An offline listening sample, in numpad 1–9 order. No input recording or audio capture.
         List<short> all = [];
         foreach (var info in SoundPresets.All)
         {

@@ -31,7 +31,7 @@ internal sealed class SessionSetupWindow : Window
         panel.Children.Add(new TextBlock { Text = "自定义分钟数（1～60）", Margin = new Thickness(0, 0, 0, 6) });
         panel.Children.Add(minutes);
         panel.Children.Add(error);
-        panel.Children.Add(new TextBlock { Text = "最后 30 秒会提醒。休息后不会自动继续。\n家长长按 Esc 退出，重新打开即可开始下一轮。", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 18) });
+        panel.Children.Add(new TextBlock { Text = "游玩中按小键盘 0 可随时开启/关闭启蒙朗读。\n最后 30 秒会提醒。休息后不会自动继续。\n家长长按 Esc 退出，重新打开即可开始下一轮。", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 18) });
         var start = new Button { Content = "开始玩耍", Padding = new Thickness(12), IsDefault = true };
         start.Click += (_, _) =>
         {

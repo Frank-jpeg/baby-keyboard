@@ -7,10 +7,10 @@ using BabyKeyboard.Core;
 namespace BabyKeyboard.App;
 
 internal readonly record struct InputSignal(int VirtualKey, int X = 0, int Y = 0, bool Click = false,
-    SoundPreset Sound = SoundPreset.Crystal);
+    SoundPreset Sound = SoundPreset.Crystal, string? Speech = null, bool LearningModeToggle = false);
 internal sealed record InputSnapshot(UnlockPhase Phase, double Progress, int HeldCount,
     SoundPreset Sound = SoundPreset.Crystal, long SoundRevision = 0, bool EscapeHeld = false,
-    bool MouseEscapeHeld = false, double MouseEscapeProgress = 0);
+    bool MouseEscapeHeld = false, double MouseEscapeProgress = 0, bool LearningMode = false);
 
 internal sealed class InputInterceptor : IDisposable
 {
@@ -33,6 +33,7 @@ internal sealed class InputInterceptor : IDisposable
     private int stopping;
     private SoundPreset selectedSound;
     private long soundRevision;
+    private bool learningMode;
     internal bool SimulateMouseHookFailure { get; init; }
     public event Action? Unlocked;
     public event Action<Exception>? Failed;
@@ -117,7 +118,7 @@ internal sealed class InputInterceptor : IDisposable
             ? Math.Clamp((now - mouseEscapeStartedAt) / UnlockController.HoldMilliseconds, 0, 1)
             : 0;
         Volatile.Write(ref snapshot, new(controller.Phase, controller.Progress(now), controller.HeldCount,
-            selectedSound, soundRevision, controller.EscapeHeld, mouseEscapeHeld, mouseProgress));
+            selectedSound, soundRevision, controller.EscapeHeld, mouseEscapeHeld, mouseProgress, learningMode));
         if (mouseEscapeHeld && !mouseEscapeTriggered && now - mouseEscapeStartedAt >= UnlockController.HoldMilliseconds)
         {
             mouseEscapeTriggered = true;
@@ -143,11 +144,14 @@ internal sealed class InputInterceptor : IDisposable
             {
                 if (controller.KeyDown(key, Now))
                 {
+                    bool modeToggle = LearningToggleKey.IsNumpadZero(key);
+                    if (modeToggle) learningMode = !learningMode;
                     var choice = SoundPresets.FromNumpad(key);
                     if (choice is { } sound) { selectedSound = sound; soundRevision++; }
-                    // Selection is durable in the snapshot even if visual events are dropped during a burst.
+                    // Selection and mode are durable in the snapshot even if visual events are dropped.
                     int labelKey = choice is { } digit ? 0x61 + (int)digit : key.VirtualKey;
-                    signals.Writer.TryWrite(new(labelKey, Sound: selectedSound));
+                    string? speech = learningMode && !modeToggle ? LearningPrompts.ForKey(key) : null;
+                    signals.Writer.TryWrite(new(labelKey, Sound: selectedSound, Speech: speech, LearningModeToggle: modeToggle));
                 }
             }
             else if (message is Native.WmKeyUp or Native.WmSysKeyUp)

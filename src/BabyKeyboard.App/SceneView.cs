@@ -31,6 +31,7 @@ internal sealed class SceneView : FrameworkElement
     });
     private double soundSelectedAt = double.NegativeInfinity;
     internal bool Preview { get; set; }
+    internal bool LearningMode { get; set; }
     internal PlaySession? Session { get; set; }
     internal bool SoundAvailable { get; set; } = true;
     internal InputSnapshot Input { get; set; } = new(UnlockPhase.Playing, 0, 0);
@@ -310,8 +311,8 @@ internal sealed class SceneView : FrameworkElement
             dc.DrawRoundedRectangle(Brush(SoundAvailable ? "#79A39E" : "#60717E"), null,
                 new Rect(pad + i * 5 * scale, h - 19 * scale - barHeight, 2 * scale, barHeight), scale, scale);
         }
-        Text(dc, SoundAvailable ? "柔和音效 · 8 种小惊喜" : "静音运行 · 仍可选择音色", 11 * scale, "#82949F", new(pad + 29 * scale, h - 34 * scale));
-        string right = Preview ? "预览不会拦截键鼠" : "放心敲，慢慢玩。";
+        Text(dc, SoundAvailable ? "柔和音效 · 9 种小惊喜" : "静音运行 · 仍可选择音色", 11 * scale, "#82949F", new(pad + 29 * scale, h - 34 * scale));
+        string right = Preview ? "预览不会拦截键鼠" : LearningMode ? "启蒙模式已开启 · 小键盘 0 关闭" : "小键盘 0 开启英语朗读";
         Text(dc, right, 11 * scale, "#627786", new(w - pad - 116 * scale, h - 34 * scale));
     }
 

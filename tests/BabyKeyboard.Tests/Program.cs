@@ -159,12 +159,47 @@ internal static partial class Program
                 Check(s.Phase != UnlockPhase.Holding || s.HeldCount == 1);
             }
         });
+        Test("Learning mode pronounces letters and main-keyboard digits", () =>
+        {
+            Check(LearningPrompts.ForKey(new(0x41)) == "ay");
+            Check(LearningPrompts.ForKey(new(0x5A)) == "zee");
+            Check(LearningPrompts.ForKey(new(0x30)) == "zero");
+            Check(LearningPrompts.ForKey(new(0x39)) == "nine");
+            Check(LearningPrompts.ForKey(new(0x20)) is null);
+        });
+        Test("Numpad zero toggles learning mode without catching main zero or Insert", () =>
+        {
+            Check(LearningToggleKey.IsNumpadZero(new(0x60, 0x52)));
+            Check(LearningToggleKey.IsNumpadZero(new(0x2D, 0x52)));
+            Check(!LearningToggleKey.IsNumpadZero(new(0x30, 0x0B)));
+            Check(!LearningToggleKey.IsNumpadZero(new(0x2D, 0x52, true)));
+            Check(LearningPrompts.ForKey(new(0x60, 0x52)) is null);
+            Check(LearningPrompts.ForKey(new(0x2D, 0x52)) is null);
+        });
+        Test("Learning mode pronounces numpad digits in either Num Lock state", () =>
+        {
+            for (int digit = 1; digit <= 9; digit++)
+            {
+                string? expected = digit switch
+                {
+                    0 => "zero", 1 => "one", 2 => "two", 3 => "three", 4 => "four",
+                    5 => "five", 6 => "six", 7 => "seven", 8 => "eight", 9 => "nine", _ => null
+                };
+                Check(LearningPrompts.ForKey(new(0x60 + digit)) == expected);
+            }
+            int[] navigation = [0x23, 0x28, 0x22, 0x25, 0x0C, 0x27, 0x24, 0x26, 0x29];
+            int[] scans = [0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49];
+            for (int i = 0; i < navigation.Length; i++)
+                Check(LearningPrompts.ForKey(new(navigation[i], scans[i])) ==
+                    new[] { "one", "two", "three", "four", "five", "six", "seven", "eight", "nine" }[i]);
+            Check(LearningPrompts.ForKey(new(0x23, 0x4F, true)) is null);
+        });
         Test("Every virtual key has a presentable label", () =>
         {
             for (int i = 0; i < 256; i++) Check(!string.IsNullOrWhiteSpace(KeyLabels.For(i)));
             Check(KeyLabels.For(65) == "A" && KeyLabels.For(32) == "空格");
         });
-        Test("Numpad 1 to 8 select the eight instruments directly", () =>
+        Test("Numpad 1 to 9 select the sound presets directly", () =>
         {
             Check(SoundPresets.All.Count == 9);
             for (int i = 0; i < 8; i++)

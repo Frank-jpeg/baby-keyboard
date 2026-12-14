@@ -17,7 +17,8 @@ $env:DOTNET_NOLOGO = '1'
 $env:NUGET_PACKAGES = Join-Path $projectRoot '.packages'
 $appProject = Join-Path $projectRoot 'src\BabyKeyboard.App\BabyKeyboard.App.csproj'
 $testProject = Join-Path $projectRoot 'tests\BabyKeyboard.Tests\BabyKeyboard.Tests.csproj'
-$testExe = Join-Path $projectRoot 'tests\BabyKeyboard.Tests\bin\Release\net10.0-windows\BabyKeyboard.Tests.exe'
+$testPublishDir = Join-Path $projectRoot ('artifacts\test-publish\v' + [string]([xml](Get-Content -LiteralPath $appProject -Encoding UTF8 -Raw)).Project.PropertyGroup.Version)
+$testExe = Join-Path $testPublishDir 'BabyKeyboard.Tests.exe'
 [xml]$metadata = Get-Content -LiteralPath $appProject -Encoding UTF8 -Raw
 $version = [string]$metadata.Project.PropertyGroup.Version
 $releaseDir = Join-Path $projectRoot ('artifacts\release\v' + $version)
@@ -26,8 +27,8 @@ $title = [string]$metadata.Project.PropertyGroup.AssemblyTitle
 $releaseExe = Join-Path $releaseDir ($title + '-v' + $version + '.exe')
 New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
 
-& $SdkPath build $testProject -c Release --nologo
-if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+& $SdkPath publish $testProject -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $testPublishDir --nologo
+if ($LASTEXITCODE -ne 0) { throw 'Test publish failed.' }
 & $testExe
 if ($LASTEXITCODE -ne 0) { throw 'Core tests failed.' }
 & $SdkPath publish $appProject -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $publishDir --nologo
